@@ -2,6 +2,7 @@ from heapq import heappop, heappush
 import re
 
 from ..schema import ContractError, active, number, phrase, terms, validate_request_filters
+from ..thread_clues import apply_thread_clues
 
 def resolve_glossary(rows, scope, at):
     applicable = [row for row in rows if active(row, at) and row.scope in ('global', scope)]
@@ -57,6 +58,7 @@ def rewrite(frame, rows):
     if cycles:
         frame.check_issues['alias_cycle_stopped'] += len(cycles)
     annotate(frame, normalized, expansions)
+    apply_thread_clues(frame)
 
 
 def normalize(demand):

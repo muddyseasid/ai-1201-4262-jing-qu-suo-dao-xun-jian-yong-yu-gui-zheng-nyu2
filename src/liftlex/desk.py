@@ -1,5 +1,6 @@
 from .journal import InspectionRegister
 from .schema import ContractError, InspectionQuery, FaultReview, boolean, checksum, encode, instant, integer, key, text
+from .thread_clues import annotate_results, remember_current_clues
 
 from .lift_segments import service as lift_segments
 from .fault_thesaurus import service as fault_thesaurus
@@ -123,6 +124,8 @@ class LiftDesk:
                 if module is INVENTORY:
                     frame.indexed = self.journal.find_refs(db, module.STAGE, profile, frame.fault_terms)
                 module.evaluate(frame, rows)
+            annotate_results(frame)
+            remember_current_clues(frame)
             exposure = self.journal.record_lookup(db, demand, revision, frame.inspection_trace.get('remember'),
                                                   len(frame.check_cards), frame.inspection_trace.pop('allocation', None))
         for private_field in ('remember',):

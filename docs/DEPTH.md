@@ -24,3 +24,4 @@
 | TRAP-26 | 两个调用方不能用同一旧版本各自推进发布。 | `src/liftlex/desk.py` | `tests/test_release_lifecycle.py::TestReleaseLifecycle::test_stale_revision_does_not_publish` |
 | TRAP-14 | 同一批内重复业务键被一并隔离。 | `src/liftlex/lift_segments/service.py` | `tests/test_lift_segments.py::TestBusinessRules::test_reject_duplicate_references` |
 | TRAP-45 | 归一后的否定词保持在原有句组范围。 | `src/liftlex/inspection_cards/decisions.py` | `tests/test_inspection_cards.py::TestBusinessRules::test_clause_boundaries` |
+| TRAP-56 | 同单补读数沿用上次故障线索；明确转查不得用旧词排序；晚于查询时刻的口述不得召回。 | `src/liftlex/thread_clues.py` `src/liftlex/lift_segments/rewrite.py` `src/liftlex/journal.py` | `tests/test_thread_continuity.py` |

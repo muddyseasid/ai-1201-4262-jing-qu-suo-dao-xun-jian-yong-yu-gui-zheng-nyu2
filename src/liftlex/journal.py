@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 CREATE TABLE IF NOT EXISTS commands (command_id TEXT PRIMARY KEY, digest TEXT NOT NULL, receipt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lookups (
     id INTEGER PRIMARY KEY, actor TEXT NOT NULL, revision INTEGER NOT NULL, thread TEXT,
-    clue TEXT, scope TEXT NOT NULL, search_at INTEGER NOT NULL, count INTEGER NOT NULL,
+    clue TEXT, query TEXT, scope TEXT NOT NULL, search_at INTEGER NOT NULL, count INTEGER NOT NULL,
     experiment TEXT, arm TEXT, outcome_epoch TEXT);
 CREATE INDEX IF NOT EXISTS conversation_latest ON lookups(actor, thread, id DESC);
 
@@ -47,6 +47,9 @@ class InspectionRegister:
         with closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.executescript(DDL)
+            lookup_columns = {row['name'] for row in db.execute('PRAGMA table_info(lookups)')}
+            if 'query' not in lookup_columns:
+                db.execute('ALTER TABLE lookups ADD COLUMN query TEXT')
 
     def connect(self):
         db = sqlite3.connect(self.filename, timeout=6, isolation_level=None)
@@ -145,19 +148,27 @@ class InspectionRegister:
     def remembered(db, demand):
         if not demand.thread:
             return {}
-        row = db.execute('''SELECT clue, scope, search_at FROM lookups
+        row = db.execute('''SELECT id AS lookup_id, clue, query, scope, search_at FROM lookups
                             WHERE actor=? AND thread=? AND scope=? AND search_at <= ?
                             ORDER BY search_at DESC, id DESC LIMIT 1''',
                          (demand.actor, demand.thread, demand.scope, demand.at)).fetchone()
-        return dict(row) if row else {}
+        memory = dict(row) if row else {}
+        memory['future_utterances'] = db.execute('''SELECT COUNT(*) FROM lookups
+                                                     WHERE actor=? AND thread=? AND scope=? AND search_at > ?''',
+                                                 (demand.actor, demand.thread, demand.scope, demand.at)).fetchone()[0]
+        memory['history_turns'] = db.execute('''SELECT COUNT(*) FROM lookups
+                                                WHERE actor=? AND thread=? AND scope=?''',
+                                             (demand.actor, demand.thread, demand.scope)).fetchone()[0]
+        return memory
 
 
 
     @staticmethod
     def record_lookup(db, demand, revision, clue, results, allocation):
         experiment, arm, epoch = allocation or (None, None, None)
-        cursor = db.execute('''INSERT INTO lookups(actor, revision, thread, clue, scope, search_at, count,
-                                                   experiment, arm, outcome_epoch) VALUES (?,?,?,?,?,?,?,?,?,?)''',
-                            (demand.actor, revision, demand.thread, clue if demand.thread else None, demand.scope,
+        cursor = db.execute('''INSERT INTO lookups(actor, revision, thread, clue, query, scope, search_at, count,
+                                                   experiment, arm, outcome_epoch) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+                            (demand.actor, revision, demand.thread, clue if demand.thread else None,
+                             demand.query if demand.thread else None, demand.scope,
                              demand.at, results, experiment, arm, epoch))
         return cursor.lastrowid
